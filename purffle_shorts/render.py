@@ -56,7 +56,8 @@ def _encode_args(settings: Settings, final: bool) -> list[str]:
             "-pix_fmt", "yuv420p", "-g", str(settings.fps * 2)]
 
 
-def prepare_segment(item: MediaItem, seconds: float, idx: int, settings: Settings, work: Path) -> Path:
+def prepare_segment(item: MediaItem, seconds: float, idx: int, settings: Settings, work: Path,
+                    progress: Callable[[float], None] | None = None) -> Path:
     W, H, F = settings.width, settings.height, settings.fps
     out = work / f"seg{idx:02d}.mp4"
     seconds = max(seconds, 2.0 / F)
@@ -80,7 +81,7 @@ def prepare_segment(item: MediaItem, seconds: float, idx: int, settings: Setting
             pre = ["-ss", f"{random.uniform(lo, hi):.2f}"]
         ffmpeg.run([*pre, "-i", str(item.path), "-t", f"{seconds:.3f}", "-an",
                     "-vf", f"{cover},fps={F}{grade}", *enc, "-frames:v", str(frames), str(out)],
-                   label=f"segment {idx}")
+                   label=f"segment {idx}", progress=progress, duration=seconds)
         return out
 
     if item.kind == "image" and item.path:
@@ -92,10 +93,10 @@ def prepare_segment(item: MediaItem, seconds: float, idx: int, settings: Setting
             vf = (f"scale={2 * W}:{2 * H}:force_original_aspect_ratio=increase,crop={2 * W}:{2 * H},"
                   f"zoompan=z='{zoom}':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={F},setsar=1{grade}")
             ffmpeg.run(["-i", str(item.path), "-vf", vf, *enc, "-frames:v", str(frames), str(out)],
-                       label=f"segment {idx} (ken burns)")
+                       label=f"segment {idx} (ken burns)", progress=progress, duration=seconds)
         else:
             ffmpeg.run(["-loop", "1", "-framerate", str(F), "-i", str(item.path), "-vf", f"{cover}{grade}",
-                        *enc, "-frames:v", str(frames), str(out)], label=f"segment {idx} (still)")
+                        *enc, "-frames:v", str(frames), str(out)], label=f"segment {idx} (still)", progress=progress, duration=seconds)
         return out
 
     # Generated animated background (no footage found / offline demo). A gradient has no detail, so it is drawn
@@ -108,7 +109,7 @@ def prepare_segment(item: MediaItem, seconds: float, idx: int, settings: Setting
     else:
         src = f"color=c={c0}:s={gw}x{gh}:r={F}:d={seconds:.3f}"
     ffmpeg.run(["-f", "lavfi", "-i", src, "-vf", f"scale={W}:{H}:flags=bicubic,setsar=1,format=yuv420p", *enc,
-                "-frames:v", str(frames), str(out)], label=f"segment {idx} (generated)")
+                "-frames:v", str(frames), str(out)], label=f"segment {idx} (generated)", progress=progress, duration=seconds)
     return out
 
 
@@ -399,13 +400,26 @@ def render_video(settings: Settings, media: list[MediaItem], scene_durations: li
         top = replace(settings, resolution=split_sizes(settings)[0])
     workers = max(1, min(8, max(2, (os.cpu_count() or 4) // 3), len(media)))  # each ffmpeg is multithreaded
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
-        futs = [ex.submit(prepare_segment, m, L, i, top, work) for i, (m, L) in enumerate(zip(media, lengths))]
+        total_jobs = len(media) + (1 if background is not None else 0)
+
+        def segment_progress(index: int):
+            return lambda frac: report(
+                SEGMENT_SHARE * (index + max(0.0, min(1.0, frac))) / total_jobs
+            )
+
+        futs = [
+            ex.submit(prepare_segment, m, L, i, top, work, segment_progress(i))
+            for i, (m, L) in enumerate(zip(media, lengths))
+        ]
+
         bg_fut = None
         if background is not None:
             bottom = replace(settings, resolution=split_sizes(settings)[1])
-            bg_fut = ex.submit(prepare_segment, background, total, 99, bottom, work)
-        for done, _ in enumerate(concurrent.futures.as_completed(futs), 1):
-            report(SEGMENT_SHARE * done / len(futs))
+            bg_fut = ex.submit(
+                prepare_segment, background, total, 99, bottom, work,
+                segment_progress(len(media))
+            )
+
         segments = [fu.result() for fu in futs]
         bg_seg = bg_fut.result() if bg_fut else None
     music = pick_music(settings)
