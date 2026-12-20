@@ -228,7 +228,7 @@ class PillowCaptions:
         self.band_h = int(self.H * 0.30) // 2 * 2
         cy = CENTER_Y.get(settings.caption_position, CENTER_Y["center"])
         self.band_y = int(self.H * cy - self.band_h / 2)
-        default = 0.098 if style.font == "anton" else 0.078
+        default = 0.075
         self.base = settings.caption_fontsize or int(settings.unit * default)
         self.max_w = int(self.W * 0.84)
         self.joiner = "" if settings.language.split("-")[0] in NO_SPACE_LANGS else " "
@@ -493,7 +493,7 @@ def write_ass(settings: Settings, style: CapStyle, family: str, chunks: list[Chu
               labels: dict[str, str] | None = None, emphasis: set[str] | None = None) -> Path:
     W, H = settings.resolution
     U = settings.unit
-    size = settings.caption_fontsize or int(U * 0.085)
+    size = settings.caption_fontsize or int(U * 0.075)
     outline = max(2, int(size * (style.stroke_ratio or 0.06)))
     cy = int(H * CENTER_Y.get(settings.caption_position, CENTER_Y["center"]))
     joiner = "" if settings.language.split("-")[0] in NO_SPACE_LANGS else " "
