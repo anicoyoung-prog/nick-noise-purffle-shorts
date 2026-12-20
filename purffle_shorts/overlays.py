@@ -457,6 +457,35 @@ def cta_png(settings: Settings, font_path: Path | None, text: str, dest: Path,
     return dest, int(settings.height * y_ratio)
 
 
+def end_card_png(settings: Settings, font_path: Path | None, dest: Path) -> Path:
+    """Create the final full-frame Nick Noise brand card."""
+    W, H = settings.resolution
+    img = Image.new("RGBA", (W, H), (13, 17, 24, 255))
+    d = ImageDraw.Draw(img)
+    # Restrained vertical gradient and a centered accent rule.
+    for y in range(H):
+        t = y / max(1, H - 1)
+        c = int(13 + 12 * t)
+        d.line((0, y, W, y), fill=(c, c + 4, c + 12, 255))
+    brand_font = load_font(str(font_path) if font_path else None, int(settings.unit * 0.105))
+    detail_font = load_font(None, int(settings.unit * 0.038))
+    cta_font = load_font(None, int(settings.unit * 0.032))
+    cx = W // 2
+    d.text((cx, int(H * 0.43)), "NICK NOISE", font=brand_font, anchor="mm",
+           fill=(255, 255, 255, 255), stroke_width=max(1, int(settings.unit * 0.002)),
+           stroke_fill=(0, 0, 0, 110))
+    rule_w = int(W * 0.22)
+    d.rounded_rectangle((cx - rule_w // 2, int(H * 0.505), cx + rule_w // 2, int(H * 0.510)),
+                        radius=4, fill=(220, 225, 235, 210))
+    d.text((cx, int(H * 0.555)), "Find the Real You", font=detail_font, anchor="mm",
+           fill=(205, 211, 222, 255))
+    cta = (settings.end_cta or "LIKE · COMMENT · SHARE").strip().replace("•", "·")
+    d.text((cx, int(H * 0.68)), cta.upper(), font=cta_font, anchor="mm",
+           fill=(255, 255, 255, 235))
+    img.save(dest)
+    return dest
+
+
 def watermark_png(settings: Settings, font_path: Path | None, text: str, dest: Path) -> tuple[Path, int]:
     font = load_font(str(font_path) if font_path else None, int(settings.unit * 0.034))
     sw = 2
@@ -934,6 +963,7 @@ class OverlayPlan:
     watermark: tuple[Path, int] | None = None
     cta: tuple[Path, int] | None = None
     cta_from: float = 0.0
+    end_card: tuple[Path, float] | None = None  # full-frame brand card and start time
     ass: Path | None = None                    # subtitles file (ass)
     fonts_dir: Path | None = None
     chat: tuple[Path, int, int] | None = None  # (ffconcat playlist, x, y) for chat stories
@@ -960,8 +990,9 @@ def build_overlays(settings: Settings, chunks: list[Chunk], total: float, hook_t
     font_path, family = resolve_font(settings, style.font)
     card = card if card and card_until > 0 else None
     hook_until = min(2.8, total * 0.4) if settings.hook_overlay and hook_text and not card else 0.0
-    cta_text = settings.end_cta.strip()
-    cta_from = max(total - 2.6, total * 0.6) if cta_text else 0.0
+    cta_text = ""  # the engagement line is part of the full-frame end card
+    end_card = (end_card_png(settings, font_path, work / "end-card.png"), max(0.0, total - 2.8))
+    cta_from = 0.0
     hook_y = 0.09 if chat else 0.15
     chat_plan = None
     if chat:
@@ -989,10 +1020,10 @@ def build_overlays(settings: Settings, chunks: list[Chunk], total: float, hook_t
                         hook_y=hook_y, cta_y=0.10 if chat else 0.30, labels=labels, emphasis=emphasis)
         log.info("Captions: libass renderer (%s, font %s)", settings.language, family)
         return OverlayPlan("ass", ass=ass, fonts_dir=fonts, chat=chat_plan, card=card_plan,
-                           card_until=card_until if card_plan else 0.0, emoji=emoji_plan)
+                           card_until=card_until if card_plan else 0.0, emoji=emoji_plan, end_card=end_card)
 
     plan = OverlayPlan("pillow", chat=chat_plan, card=card_plan, card_until=card_until if card_plan else 0.0,
-                       emoji=emoji_plan)
+                       emoji=emoji_plan, end_card=end_card)
     if chunks:
         caps = PillowCaptions(settings, style, font_path, labels, emphasis)
         plan.captions, plan.captions_y = caps.build(chunks, total, work / "captions", progress), caps.band_y
