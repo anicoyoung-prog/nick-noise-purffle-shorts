@@ -247,7 +247,7 @@ Language: {lang} for narration, title, hook_text, cast and description. search_q
 - Total narration about {words} words (~{settings.target_seconds} seconds spoken), split into about {n_scenes} scenes.
 {_format_rules(style)}- Scene 1 is the hook: a bold claim or question that stops the scroll in under 2 seconds. Never "In this video", never a greeting.
 - Every line earns its place: concrete details, numbers, names. Only well-established facts; no made-up statistics.
-- The last scene lands the payoff, then a short call to action (max 8 words), e.g. asking viewers to comment or follow.
+- The final spoken line must end with a natural, topic-specific invitation to respond. For Indonesian narration, ask a clear question or invite viewers to share a related experience in the comments; use casual, warm Indonesian. Avoid generic phrases such as 'follow untuk konten lainnya' or 'follow for more'. Mention following only when it fits naturally. Never speak the channel tagline.
 - Narration is spoken by a voice: no emojis, hashtags, labels, brackets or stage directions.
 - search_query: 1-4 English words describing concrete, filmable stock footage for that scene (e.g. "octopus underwater", "old library books"). No abstract words.
 - image_prompt: one vivid English sentence for an AI image of that scene, no text or letters in the image.
