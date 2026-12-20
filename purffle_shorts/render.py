@@ -362,6 +362,13 @@ def compose(settings: Settings, segments: list[Path], lengths: list[float], voic
     if plan.mode == "ass" and plan.ass:
         f.append(f"[{last}]ass={plan.ass.name}:fontsdir={plan.fonts_dir.name if plan.fonts_dir else '.'}[vass]")
         last = "vass"
+    if plan.end_card:
+        png, start_at = plan.end_card
+        still(png, total - start_at)
+        f.append(f"[{idx}:v]format=rgba,fade=t=in:st=0:d=0.35:alpha=1,"
+                 f"setpts=PTS+{start_at:.3f}/TB[endcard]")
+        overlay("endcard", "x=0:y=0:eof_action=repeat", "vendcard")
+        idx += 1
     f.append(f"[{last}]format=yuv420p[vout]")
 
     def args(encode: list[str]) -> list[str]:
